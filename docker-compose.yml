@@ -1,0 +1,111 @@
+services:
+
+  # PostgreSQL source database
+  postgres:
+    image: postgres:15
+    container_name: postgres_source
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: source_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init-scripts:/docker-entrypoint-initdb.d
+    networks:
+      - spark_network
+
+
+  # Oracle source database
+  oracle:
+    image: gvenzl/oracle-xe:18-slim
+    container_name: oracle_source
+    environment:
+      ORACLE_PASSWORD: oracle
+      ORACLE_DATABASE: source_db
+      APP_USER: oracle_user
+      APP_USER_PASSWORD: oracle
+    ports:
+      - "1521:1521"
+    volumes:
+      - oracle_data:/opt/oracle/oradata
+      - ./init-scripts-oracle:/container-entrypoint-initdb.d
+    networks:
+      - spark_network
+    shm_size: 1gb
+
+
+  # Spark standalone with Iceberg support
+  spark:
+    image: apache/spark:3.5.0
+    container_name: spark
+    ports:
+      - "8080:8080"
+      - "7077:7077"
+      - "4040:4040"
+      - "10000:10000"
+
+    volumes:
+      - ./spark-jars:/opt/spark/jars_custom
+      - ./warehouse:/warehouse
+      - ./dbt_project:/dbt_project
+
+    command: >
+      bash -c "
+      sleep 15 &&
+      /opt/spark/bin/spark-submit
+      --class org.apache.spark.sql.hive.thriftserver.HiveThriftServer2
+      --name 'Thrift JDBC/ODBC Server'
+      --master local[*]
+      --conf spark.sql.extensions=org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions
+      --conf spark.sql.catalog.iceberg_catalog=org.apache.iceberg.spark.SparkCatalog
+      --conf spark.sql.catalog.iceberg_catalog.type=hadoop
+      --conf spark.sql.catalog.iceberg_catalog.warehouse=/warehouse
+      --conf spark.sql.catalog.postgres_catalog=org.apache.spark.sql.execution.datasources.v2.jdbc.JDBCTableCatalog
+      --conf spark.sql.catalog.postgres_catalog.url=jdbc:postgresql://postgres:5432/source_db
+      --conf spark.sql.catalog.postgres_catalog.user=postgres
+      --conf spark.sql.catalog.postgres_catalog.password=postgres
+      --conf spark.sql.catalog.oracle_catalog=org.apache.spark.sql.execution.datasources.v2.jdbc.JDBCTableCatalog
+      --conf spark.sql.catalog.oracle_catalog.url=jdbc:oracle:thin:@oracle:1521/XEPDB1
+      --conf spark.sql.catalog.oracle_catalog.user=oracle_user
+      --conf spark.sql.catalog.oracle_catalog.password=oracle
+      --conf hive.server2.thrift.port=10000
+      --conf hive.server2.thrift.bind.host=0.0.0.0
+      --conf spark.executor.extraClassPath=/opt/spark/jars_custom/iceberg-spark-runtime-3.5_2.12-1.4.3.jar:/opt/spark/jars_custom/postgresql-42.7.1.jar:/opt/spark/jars_custom/ojdbc8.jar
+      --driver-class-path /opt/spark/jars_custom/iceberg-spark-runtime-3.5_2.12-1.4.3.jar:/opt/spark/jars_custom/postgresql-42.7.1.jar:/opt/spark/jars_custom/ojdbc8.jar
+      --jars /opt/spark/jars_custom/iceberg-spark-runtime-3.5_2.12-1.4.3.jar,/opt/spark/jars_custom/postgresql-42.7.1.jar,/opt/spark/jars_custom/ojdbc8.jar
+      spark-internal
+      "
+
+    networks:
+      - spark_network
+
+
+  # dbt container
+  dbt:
+    image: ghcr.io/dbt-labs/dbt-spark:latest
+    container_name: dbt_core
+    ports:
+      - "8081:8081"
+    volumes:
+      - ./dbt_project:/dbt_project
+      - ./profiles.yml:/root/.dbt/profiles.yml
+      - ./spark-jars:/opt/spark/jars_custom
+    working_dir: /dbt_project
+    networks:
+      - spark_network
+    depends_on:
+      - spark
+      - postgres
+    entrypoint: ["/bin/sh", "-c", "sleep infinity"]
+
+
+networks:
+  spark_network:
+    driver: bridge
+
+
+volumes:
+  postgres_data:
+  oracle_data:

@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: int_order_amounts
+    description: "Intermediate table after calculate total_order_amounts by order_id"
+    columns:
+      - name: order_id
+        description: "Primary key of the order"
+
+      - name: total_order_amounts
+        description: "Customer placing the order"
+
+      - name: created_at
+        description: "Date that order is created"

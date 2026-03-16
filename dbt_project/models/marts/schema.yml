@@ -1,0 +1,20 @@
+version: 2
+
+models:
+  - name: fct_orders
+    description: "Fact table after join stg_orders and int_order_amounts"
+    columns:
+      - name: order_id
+        description: "Primary key of the order"
+      
+      - name: customer_id
+        description: "Primary key of the customer"
+
+      - name: order_date
+        description: "Order date of the order"
+      
+      - name: order_status
+        description: "Status of the order"
+
+      - name: total_order_amounts
+        description: "Customer placing the order"

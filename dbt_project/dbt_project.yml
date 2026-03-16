@@ -1,0 +1,37 @@
+name: 'spark_dbt_ingestion'
+version: '1.0.0'
+config-version: 2
+
+profile: 'spark_dbt_ingestion'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  spark_dbt_ingestion:
+    # Bronze layer: Incremental data ingestion with minimal transformation
+    staging:
+      +materialized: incremental_iceberg
+      +file_format: iceberg
+      +incremental_strategy: append
+      +tags: ['staging', 'raw']
+
+    # Silver layer: Cleaned, validated, and conformed data
+    intermediate:
+      +materialized: table
+      +file_format: iceberg
+      +tags: ['intermediate', 'cleaned']
+
+    # Gold layer: Business-ready facts, dimensions, and aggregates
+    marts:
+      +materialized: table
+      +file_format: iceberg
+      +tags: ['marts', 'business']

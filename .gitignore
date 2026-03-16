@@ -1,0 +1,32 @@
+# Spark JARs
+spark-jars/*.jar
+
+# dbt
+dbt_project/target/
+dbt_project/dbt_packages/
+dbt_project/logs/
+dbt_project/spark-warehouse/
+
+# Derby (embedded metastore)
+dbt_project/metastore_db/
+dbt_project/derby.log
+
+# Iceberg warehouse
+warehouse/
+
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo

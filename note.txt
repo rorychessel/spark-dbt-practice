@@ -1,0 +1,5 @@
+docker exec -it spark bash
+/opt/spark/bin/beeline -u jdbc:hive2://localhost:10000
+SHOW CATALOGS;
+SHOW DATABASES;
+SHOW TABLES IN iceberg_db;
